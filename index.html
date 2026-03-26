@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LU Solver Pro - Azul Profesional</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #f0f4f8;
+            background-image: radial-gradient(#d1d9e6 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .glass-card {
+            background: rgba(255, 255, 255, 0.95);
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .matrix-input {
+            transition: all 0.2s ease;
+        }
+        .matrix-input:focus {
+            background-color: #f8fafc;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+            outline: none;
+        }
+        .btn-primary {
+            background: #2563eb;
+            transition: all 0.2s;
+        }
+        .btn-primary:hover {
+            background: #1d4ed8;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+        .result-header {
+            border-left: 4px solid #3b82f6;
+        }
+    </style>
+</head>
+<body class="text-slate-800 font-sans min-h-screen pb-12">
+    <div class="max-w-6xl mx-auto p-4 md:p-8">
+        <header class="mb-10 text-center">
+            <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight mb-2">Resolución de Sistemas Lineales</h1>
+            <div class="h-1 w-20 bg-blue-600 mx-auto rounded-full mb-4"></div>
+            <p class="text-slate-500 font-medium">Métodos de Factorización LU: Doolittle, Crout y Cholesky</p>
+        </header>
+
+        <!-- Panel de Configuración Superior -->
+        <div class="glass-card rounded-2xl p-6 mb-8">
+            <div class="flex flex-wrap items-end gap-6">
+                <div class="flex-1 min-w-[200px]">
+                    <label class="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-2">Dimensión de Matriz</label>
+                    <select id="matrixSize" class="w-full p-3 border border-slate-200 rounded-xl bg-white text-slate-700 font-semibold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                        <option value="2">2 x 2</option>
+                        <option value="3" selected>3 x 3</option>
+                        <option value="4">4 x 4</option>
+                        <option value="5">5 x 5</option>
+                        <option value="6">6 x 6</option>
+                    </select>
+                </div>
+                <div class="flex-1 min-w-[200px]">
+                    <label class="block text-xs font-bold uppercase tracking-widest text-slate-400 mb-2">Tipo de Factorización</label>
+                    <select id="methodSelect" class="w-full p-3 border border-slate-200 rounded-xl bg-white text-slate-700 font-semibold focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
+                        <option value="doolittle">Doolittle (Lii = 1)</option>
+                        <option value="crout">Crout (Uii = 1)</option>
+                        <option value="cholesky">Cholesky (A = LLᵀ)</option>
+                    </select>
+                </div>
+                <div class="flex-none w-full md:w-auto">
+                    <button onclick="solveSystem()" class="btn-primary w-full md:w-56 text-white font-bold py-3.5 px-6 rounded-xl uppercase tracking-widest text-xs shadow-md">
+                        Resolver Sistema
+                    </button>
+                </div>
+            </div>
+
+            <div class="mt-8 pt-8 border-t border-slate-100 overflow-x-auto">
+                <div id="matrixContainer" class="flex flex-col gap-2 items-center pb-4">
+                    <!-- Dinámico -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de Resultados -->
+        <div id="results" class="hidden space-y-8">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Matriz L -->
+                <div class="glass-card p-6 rounded-2xl">
+                    <div class="result-header pl-4 mb-4">
+                        <h3 class="text-sm font-black text-slate-500 uppercase tracking-widest">Matriz L (Triangular Inferior)</h3>
+                    </div>
+                    <div id="matrixLDisplay" class="overflow-x-auto rounded-lg bg-slate-50 border border-slate-100"></div>
+                </div>
+                <!-- Matriz U -->
+                <div class="glass-card p-6 rounded-2xl">
+                    <div class="result-header pl-4 mb-4 border-blue-400">
+                        <h3 class="text-sm font-black text-slate-500 uppercase tracking-widest">Matriz U (Triangular Superior)</h3>
+                    </div>
+                    <div id="matrixUDisplay" class="overflow-x-auto rounded-lg bg-slate-50 border border-slate-100"></div>
+                </div>
+            </div>
+
+            <!-- Solución Final -->
+            <div class="bg-slate-900 rounded-2xl p-8 shadow-xl text-center">
+                <h3 class="text-blue-400 text-xs font-black uppercase tracking-[0.4em] mb-6">Vector de Incógnitas Solucionado</h3>
+                <div id="solutionDisplay" class="flex justify-center gap-6 flex-wrap"></div>
+            </div>
+            
+            <!-- Consola de proceso -->
+            <div class="bg-white border border-slate-200 rounded-xl p-4">
+                <div class="flex items-center gap-2 mb-2">
+                    <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Bitácora de Cálculo</span>
+                </div>
+                <div id="logArea" class="text-slate-600 font-mono text-[11px] leading-relaxed"></div>
+            </div>
+        </div>
+
+        <!-- Errores -->
+        <div id="errorBox" class="hidden bg-white border-l-4 border-red-500 p-6 rounded-xl shadow-lg animate-in fade-in zoom-in duration-300">
+            <div class="flex items-center gap-3">
+                <svg class="w-6 h-6 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                <div>
+                    <p class="text-xs font-black text-red-800 uppercase tracking-wider">Error Matemático</p>
+                    <p id="errorMessage" class="text-sm text-red-600 font-medium"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const sizeSelect = document.getElementById('matrixSize');
+        const matrixContainer = document.getElementById('matrixContainer');
+        const resultsArea = document.getElementById('results');
+        const errorBox = document.getElementById('errorBox');
+        const errorMessage = document.getElementById('errorMessage');
+
+        const defaultA = [[10, 2, -1], [-3, -6, 2], [1, 1, 5]];
+        const defaultB = [27, -61.5, -21.5];
+
+        function createInputs() {
+            const n = parseInt(sizeSelect.value);
+            matrixContainer.innerHTML = '';
+            
+            for (let i = 0; i < n; i++) {
+                const row = document.createElement('div');
+                row.className = "flex gap-2 items-center mb-1";
+                
+                for (let j = 0; j < n; j++) {
+                    const input = document.createElement('input');
+                    input.type = "number";
+                    input.step = "any";
+                    input.dataset.row = i;
+                    input.dataset.col = j;
+                    input.className = "matrix-input w-16 md:w-20 h-10 text-center border border-slate-200 rounded-lg text-sm font-semibold text-slate-600 matrix-a";
+                    if(n === 3) input.value = defaultA[i][j];
+                    else input.value = (i === j) ? 1 : 0;
+                    row.appendChild(input);
+                }
+
+                const sep = document.createElement('span');
+                sep.textContent = "=";
+                sep.className = "mx-3 font-bold text-slate-300";
+                row.appendChild(sep);
+
+                const bInput = document.createElement('input');
+                bInput.type = "number";
+                bInput.step = "any";
+                bInput.dataset.row = i;
+                bInput.className = "matrix-input w-20 md:w-24 h-10 text-center border border-blue-100 bg-blue-50/30 rounded-lg text-sm font-bold text-blue-700 vector-b";
+                if(n === 3) bInput.value = defaultB[i];
+                else bInput.value = 1;
+                row.appendChild(bInput);
+                
+                matrixContainer.appendChild(row);
+            }
+        }
+
+        sizeSelect.addEventListener('change', createInputs);
+        window.onload = createInputs;
+
+        function showError(msg) {
+            errorMessage.textContent = msg;
+            errorBox.classList.remove('hidden');
+            resultsArea.classList.add('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderMatrix(matrix, elementId) {
+            const el = document.getElementById(elementId);
+            let html = '<table class="w-full border-collapse">';
+            matrix.forEach(row => {
+                html += '<tr class="border-b border-slate-100 last:border-0">';
+                row.forEach(cell => {
+                    const opacity = Math.abs(cell) < 0.0001 ? 'opacity-20' : 'opacity-100';
+                    html += `<td class="p-3 text-right font-mono text-xs font-bold text-slate-600 ${opacity}">${cell.toFixed(4)}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</table>';
+            el.innerHTML = html;
+        }
+
+        function solveSystem() {
+            errorBox.classList.add('hidden');
+            const n = parseInt(sizeSelect.value);
+            const method = document.getElementById('methodSelect').value;
+            const A = Array.from({ length: n }, () => Array(n).fill(0));
+            const b = Array(n).fill(0);
+            
+            document.querySelectorAll('.matrix-a').forEach(input => {
+                A[parseInt(input.dataset.row)][parseInt(input.dataset.col)] = parseFloat(input.value) || 0;
+            });
+            document.querySelectorAll('.vector-b').forEach(input => {
+                b[parseInt(input.dataset.row)] = parseFloat(input.value) || 0;
+            });
+
+            try {
+                let L, U;
+                if (method === 'doolittle') ({L, U} = factorizeDoolittle(A, n));
+                else if (method === 'crout') ({L, U} = factorizeCrout(A, n));
+                else ({L, U} = factorizeCholesky(A, n));
+
+                const y = solveForward(L, b, n);
+                const x = solveBackward(U, y, n);
+                displayResults(L, U, x, method);
+            } catch (e) {
+                showError(e.message);
+            }
+        }
+
+        // --- Algoritmos de Factorización ---
+        function factorizeDoolittle(A, n) {
+            const L = Array.from({ length: n }, (_, i) => Array(n).fill(0).map((_, j) => i === j ? 1 : 0));
+            const U = Array.from({ length: n }, () => Array(n).fill(0));
+            for (let i = 0; i < n; i++) {
+                for (let k = i; k < n; k++) {
+                    let sum = 0;
+                    for (let j = 0; j < i; j++) sum += (L[i][j] * U[j][k]);
+                    U[i][k] = A[i][k] - sum;
+                }
+                for (let k = i + 1; k < n; k++) {
+                    let sum = 0;
+                    for (let j = 0; j < i; j++) sum += (L[k][j] * U[j][i]);
+                    if (Math.abs(U[i][i]) < 1e-12) throw new Error("Pivote nulo en diagonal de U. Método Doolittle no puede continuar.");
+                    L[k][i] = (A[k][i] - sum) / U[i][i];
+                }
+            }
+            return { L, U };
+        }
+
+        function factorizeCrout(A, n) {
+            const L = Array.from({ length: n }, () => Array(n).fill(0));
+            const U = Array.from({ length: n }, (_, i) => Array(n).fill(0).map((_, j) => i === j ? 1 : 0));
+            for (let i = 0; i < n; i++) {
+                for (let k = i; k < n; k++) {
+                    let sum = 0;
+                    for (let j = 0; j < i; j++) sum += (L[k][j] * U[j][i]);
+                    L[k][i] = A[k][i] - sum;
+                }
+                for (let k = i + 1; k < n; k++) {
+                    let sum = 0;
+                    for (let j = 0; j < i; j++) sum += (L[i][j] * U[j][k]);
+                    if (Math.abs(L[i][i]) < 1e-12) throw new Error("Pivote nulo en diagonal de L. Método Crout no puede continuar.");
+                    U[i][k] = (A[i][k] - sum) / L[i][i];
+                }
+            }
+            return { L, U };
+        }
+
+        function factorizeCholesky(A, n) {
+            const L = Array.from({ length: n }, () => Array(n).fill(0));
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j <= i; j++) {
+                    let sum = 0;
+                    for (let k = 0; k < j; k++) sum += L[i][k] * L[j][k];
+                    if (i === j) {
+                        const val = A[i][i] - sum;
+                        if (val <= 0) throw new Error("La matriz no es definida positiva (valor negativo bajo raíz).");
+                        L[i][j] = Math.sqrt(val);
+                    } else {
+                        L[i][j] = (A[i][j] - sum) / L[j][j];
+                    }
+                }
+            }
+            const U = L[0].map((_, col) => L.map(row => row[col]));
+            return { L, U };
+        }
+
+        function solveForward(L, b, n) {
+            const y = Array(n).fill(0);
+            for (let i = 0; i < n; i++) {
+                let sum = 0;
+                for (let j = 0; j < i; j++) sum += L[i][j] * y[j];
+                y[i] = (b[i] - sum) / L[i][i];
+            }
+            return y;
+        }
+
+        function solveBackward(U, y, n) {
+            const x = Array(n).fill(0);
+            for (let i = n - 1; i >= 0; i--) {
+                let sum = 0;
+                for (let j = i + 1; j < n; j++) sum += U[i][j] * x[j];
+                x[i] = (y[i] - sum) / U[i][i];
+            }
+            return x;
+        }
+
+        function displayResults(L, U, x, method) {
+            resultsArea.classList.remove('hidden');
+            renderMatrix(L, 'matrixLDisplay');
+            renderMatrix(U, 'matrixUDisplay');
+            
+            const solEl = document.getElementById('solutionDisplay');
+            solEl.innerHTML = x.map((val, i) => `
+                <div class="flex flex-col items-center">
+                    <span class="text-[9px] font-black text-slate-500 mb-1">x${i+1}</span>
+                    <span class="text-white text-2xl font-mono font-bold">${val.toFixed(5)}</span>
+                </div>
+            `).join('');
+
+            const log = document.getElementById('logArea');
+            log.innerHTML = `> Ejecutando algoritmos de factorización lineal...<br>` +
+                           `> Método seleccionado: ${method.toUpperCase()}<br>` +
+                           `> Cálculo de matrices L y U finalizado correctamente.<br>` +
+                           `> Vector solución calculado mediante sustitución progresiva y regresiva.`;
+            
+            resultsArea.scrollIntoView({ behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>
